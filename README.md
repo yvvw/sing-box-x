@@ -14,6 +14,15 @@ Windows PowerShell · amd64
 irm https://raw.githubusercontent.com/yvvw/sing-box-x/main/install.ps1 | iex
 ```
 
+## 生成配置
+
+```sh
+sing-box tools config-generate config.toml
+sing-box tools config-generate home.toml work.toml
+```
+
+`output` 的相对路径以运行命令时的目录为准。
+
 ## 版本与升级
 
 ```sh

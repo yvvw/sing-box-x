@@ -13,6 +13,36 @@ import (
 
 var updateGolden = flag.Bool("update", false, "update golden files")
 
+func TestWriteConfigReplacesFile(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.json")
+	if err := os.WriteFile(path, []byte("old"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	original, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := original.Stat()
+	original.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := writeConfig(path, []byte("new")); err != nil {
+		t.Fatal(err)
+	}
+	after, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if os.SameFile(before, after) || before.Mode() != after.Mode() {
+		t.Fatal("expected a replacement with unchanged permissions")
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != "new" {
+		t.Fatalf("read replacement: %q, %v", data, err)
+	}
+}
+
 func TestGenerate_Golden(t *testing.T) {
 	cfgPath := filepath.Join("testdata", "golden", "config.toml")
 	goldenPath := filepath.Join("testdata", "golden", "expected.json")
