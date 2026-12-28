@@ -1,4 +1,4 @@
-name: Build sing-box
+name: check and release
 
 on:
   schedule:
