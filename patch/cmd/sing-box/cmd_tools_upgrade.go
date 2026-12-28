@@ -31,7 +31,7 @@ func init() {
 	commandTools.AddCommand(commandToolsUpgrade)
 }
 
-func runToolsUpgrade(_ *cobra.Command, _ []string) {
+func runToolsUpgrade(_ *cobra.Command, args []string) {
 	opts := upgradeOptions
 	if len(args) == 1 {
 		opts.Version = args[0]
