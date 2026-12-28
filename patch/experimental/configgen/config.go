@@ -18,7 +18,7 @@ type Config struct {
 	ClashAPIPort  int            `toml:"clash_api_port"`
 	Outbounds     OutboundConfig `toml:"outbounds"`
 	Subscriptions []Subscription `toml:"subscriptions"`
-	Direct        DirectRules    `toml:"direct"`
+	Direct        AddressRules   `toml:"direct"`
 	Proxy         AddressRules   `toml:"proxy"`
 	Block         DomainRules    `toml:"block"`
 	DNSRules      []DNSRule      `toml:"dns_rules"`
@@ -52,11 +52,6 @@ type DomainRules struct {
 type AddressRules struct {
 	DomainRules
 	IPCIDR []string `toml:"ip_cidr"`
-}
-
-type DirectRules struct {
-	AddressRules
-	IncludeServers bool `toml:"include_servers"`
 }
 
 type DNSRule struct {

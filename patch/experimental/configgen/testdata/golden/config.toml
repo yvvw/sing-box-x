@@ -33,10 +33,9 @@ proxies:
 
 [[subscriptions]]
 name = "box"
-content = '{"outbounds":[{"type":"shadowsocks","tag":"node-1","server":"box.example.com","server_port":8388,"method":"aes-256-gcm","password":"bpwd"}]}'
+content = '{"outbounds":[{"type":"shadowsocks","tag":"node-1","server":"box.example.com","server_port":8388,"method":"aes-256-gcm","password":"bpwd"},{"type":"anytls","tag":"node-2","server":"192.0.2.1","server_port":443,"password":"secret","tls":{"enabled":true,"server_name":"handshake.example.com"}}]}'
 
 [direct]
-include_servers = true
 domain = ["apple.com"]
 domain_suffix = ["icloud.com"]
 ip_cidr = ["127.0.0.1/32"]

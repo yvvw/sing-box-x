@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/netip"
 	"net/url"
 	"slices"
 	"strings"
@@ -24,18 +25,18 @@ type selectorGroup struct {
 }
 
 type outboundSet struct {
-	Selector selectorGroup
-	URLTest  *selectorGroup
-	Groups   []selectorGroup
-	Nodes    []json.RawMessage
-	Servers  []string
+	Selector  selectorGroup
+	URLTest   *selectorGroup
+	Groups    []selectorGroup
+	Nodes     []json.RawMessage
+	Addresses outboundAddresses
 }
 
 func buildOutbounds(ctx context.Context, cfg *Config, subNodes [][]option.Outbound) (*outboundSet, error) {
 	var (
 		nodes       []json.RawMessage
 		allNodeTags []string
-		servers     []string
+		addresses   outboundAddresses
 		groups      = make([]selectorGroup, 0, len(cfg.Subscriptions))
 		groupTags   = make([]string, 0, len(cfg.Subscriptions)+1)
 	)
@@ -51,11 +52,7 @@ func buildOutbounds(ctx context.Context, cfg *Config, subNodes [][]option.Outbou
 			if sub.DomainResolver != "" {
 				applyDomainResolver(&node, sub.DomainResolver)
 			}
-			if cfg.Direct.IncludeServers {
-				if server := extractServerHost(node); server != "" {
-					servers = append(servers, server)
-				}
-			}
+			addresses.addNode(node)
 
 			raw, err := node.MarshalJSONContext(ctx)
 			if err != nil {
@@ -95,10 +92,10 @@ func buildOutbounds(ctx context.Context, cfg *Config, subNodes [][]option.Outbou
 			Default:   resolveSelectorDefault(cfg.Outbounds.Default, groupTags),
 			Outbounds: groupTags,
 		},
-		URLTest: urlTest,
-		Groups:  groups,
-		Nodes:   nodes,
-		Servers: servers,
+		URLTest:   urlTest,
+		Groups:    groups,
+		Nodes:     nodes,
+		Addresses: outboundAddresses{Domains: uniqueNonEmpty(addresses.Domains), IPCIDRs: uniqueNonEmpty(addresses.IPCIDRs)},
 	}, nil
 }
 
@@ -121,12 +118,28 @@ func applyDomainResolver(node *option.Outbound, resolver string) {
 	wrapper.ReplaceDialerOptions(dialer)
 }
 
-func extractServerHost(node option.Outbound) string {
-	wrapper, ok := node.Options.(option.ServerOptionsWrapper)
-	if !ok {
-		return ""
+type outboundAddresses struct {
+	Domains, IPCIDRs []string
+}
+
+func (a *outboundAddresses) addNode(node option.Outbound) {
+	if server, ok := node.Options.(option.ServerOptionsWrapper); ok {
+		a.addHost(server.TakeServerOptions().Server)
 	}
-	return wrapper.TakeServerOptions().Server
+	if wrapper, ok := node.Options.(option.OutboundTLSOptionsWrapper); ok {
+		if tls := wrapper.TakeOutboundTLSOptions(); tls != nil && tls.Enabled {
+			a.addHost(tls.ServerName)
+		}
+	}
+}
+
+func (a *outboundAddresses) addHost(host string) {
+	host = strings.TrimSpace(host)
+	if addr, err := netip.ParseAddr(host); err == nil {
+		a.IPCIDRs = append(a.IPCIDRs, netip.PrefixFrom(addr, addr.BitLen()).String())
+	} else if host != "" {
+		a.Domains = append(a.Domains, strings.ToLower(host))
+	}
 }
 
 func resolveGroupDefault(subName, want string, sortedTags []string) string {
@@ -161,7 +174,7 @@ func resolveSelectorDefault(want string, groupTags []string) string {
 	return groupTags[0]
 }
 
-func directDomains(cfg *Config, servers []string) []string {
+func directDomains(cfg *Config) []string {
 	var subHosts []string
 	for _, sub := range cfg.Subscriptions {
 		if sub.URL == "" {
@@ -171,7 +184,7 @@ func directDomains(cfg *Config, servers []string) []string {
 			subHosts = append(subHosts, u.Hostname())
 		}
 	}
-	return uniqueNonEmpty(cfg.Direct.Domain, subHosts, servers)
+	return uniqueNonEmpty(cfg.Direct.Domain, subHosts)
 }
 
 func uniqueNonEmpty(lists ...[]string) []string {

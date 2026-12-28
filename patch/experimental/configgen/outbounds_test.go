@@ -34,7 +34,6 @@ func TestBuildOutbounds_FiltersKeywordsAndResolvesDefaults(t *testing.T) {
 			{Name: "subA", Default: "hk-2", Keywords: []string{"hk"}, DomainResolver: "dns-direct"},
 			{Name: "subB", Default: "subB-nonexistent"},
 		},
-		Direct: DirectRules{IncludeServers: true},
 	}
 	nodes := [][]option.Outbound{
 		{
@@ -69,8 +68,8 @@ func TestBuildOutbounds_FiltersKeywordsAndResolvesDefaults(t *testing.T) {
 	if set.Groups[1].Default != "subB-jp-1" {
 		t.Fatalf("Groups[1].Default = %q, want subB-jp-1", set.Groups[1].Default)
 	}
-	if !slices.Equal(set.Servers, []string{"hk2.example.com", "hk1.example.com", "jp1.example.com"}) {
-		t.Fatalf("Servers = %v (empty server should be skipped)", set.Servers)
+	if !slices.Equal(set.Addresses.Domains, []string{"hk2.example.com", "hk1.example.com", "jp1.example.com"}) {
+		t.Fatalf("Servers = %v (empty server should be skipped)", set.Addresses.Domains)
 	}
 }
 
@@ -106,5 +105,20 @@ func TestBuildOutbounds_URLTestOmittedWhenFewerThanTwo(t *testing.T) {
 	}
 	if !slices.Equal(set.Selector.Outbounds, []string{"out-subA"}) {
 		t.Fatalf("Selector.Outbounds = %v, want [out-subA]", set.Selector.Outbounds)
+	}
+}
+
+func TestOutboundAddresses(t *testing.T) {
+	cfg := &Config{Subscriptions: []Subscription{{Name: "a"}, {Name: "b"}}}
+	set, err := buildOutbounds(context.Background(), cfg, [][]option.Outbound{
+		{ssOutbound("one", "EDGE.example"), ssOutbound("two", "192.0.2.1"), ssOutbound("three", "2001:db8::1")},
+		{ssOutbound("four", "edge.example"), ssOutbound("five", "192.0.2.1"), ssOutbound("six", "2001:db8:0::1")},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := newTemplateData(cfg, set).Outbound
+	if !slices.Equal(got.Domains, []string{"edge.example"}) || !slices.Equal(got.IPCIDRs, []string{"192.0.2.1/32", "2001:db8::1/128"}) {
+		t.Fatalf("Outbound = %+v", got)
 	}
 }

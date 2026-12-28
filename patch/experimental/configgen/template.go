@@ -23,9 +23,10 @@ type templateData struct {
 	Groups   []selectorGroup
 	Nodes    []json.RawMessage
 
-	Direct ruleGroup
-	Proxy  ruleGroup
-	Block  ruleGroup
+	Outbound outboundAddresses
+	Direct   ruleGroup
+	Proxy    ruleGroup
+	Block    ruleGroup
 
 	DNSRules   []DNSRule
 	RouteRules []RouteRule
@@ -40,8 +41,9 @@ func newTemplateData(cfg *Config, outbounds *outboundSet) templateData {
 		URLTest:      outbounds.URLTest,
 		Groups:       outbounds.Groups,
 		Nodes:        outbounds.Nodes,
+		Outbound:     outbounds.Addresses,
 		Direct: ruleGroup{
-			Domains:        directDomains(cfg, outbounds.Servers),
+			Domains:        directDomains(cfg),
 			DomainSuffixes: cfg.Direct.DomainSuffix,
 			IPCIDRs:        cfg.Direct.IPCIDR,
 			RuleSets:       cfg.Direct.RuleSet,

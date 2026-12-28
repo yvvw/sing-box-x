@@ -3,7 +3,7 @@
     "rules": [
       {
         "action": "route",
-        "domain": ["apple.com","ss.example.com","box.example.com"],
+        "domain": ["apple.com"],
         "domain_suffix": ["icloud.com"],
         "server": "dns-direct"
       },
@@ -13,6 +13,8 @@
   },
   "route": {
     "rules": [
+      { "domain": ["ss.example.com","box.example.com","handshake.example.com"], "action": "route", "outbound": "out-direct" },
+      { "ip_cidr": ["192.0.2.1/32"], "action": "bypass", "outbound": "out-direct" },
       { "ip_cidr": ["127.0.0.1/32"], "action": "bypass", "outbound": "out-direct" },
       { "ip_cidr": ["8.8.8.8/32"], "action": "route", "outbound": "out-proxy" },
       { "domain": ["ads.example.com"], "action": "reject" },
@@ -46,10 +48,11 @@
       "tag": "out-box",
       "type": "selector",
       "default": "box-node-1",
-      "outbounds": ["box-node-1"]
+      "outbounds": ["box-node-1","box-node-2"]
     },
     {"type":"shadowsocks","tag":"clash-hk-1","domain_resolver":"dns-direct","server":"ss.example.com","server_port":8388,"method":"aes-128-gcm","password":"secret","plugin":"obfs-local","plugin_opts":"obfs=tls;obfs-host=obfs.example.com"},
     {"type":"shadowsocks","tag":"box-node-1","server":"box.example.com","server_port":8388,"method":"aes-256-gcm","password":"bpwd"},
+    {"type":"anytls","tag":"box-node-2","server":"192.0.2.1","server_port":443,"tls":{"enabled":true,"server_name":"handshake.example.com"},"password":"secret"},
     { "tag": "out-direct", "type": "direct" }
   ],
   "experimental": {

@@ -21,6 +21,12 @@
   },
   "route": {
     "rules": [
+{{- with .Outbound.Domains }}
+      { "domain": {{json .}}, "action": "route", "outbound": "out-direct" },
+{{- end }}
+{{- with .Outbound.IPCIDRs }}
+      { "ip_cidr": {{json .}}, "action": "bypass", "outbound": "out-direct" },
+{{- end }}
 {{- with .Direct.IPCIDRs }}
       { "ip_cidr": {{json .}}, "action": "bypass", "outbound": "out-direct" },
 {{- end }}
