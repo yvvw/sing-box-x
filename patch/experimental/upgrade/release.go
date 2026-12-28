@@ -44,7 +44,11 @@ func (c *releaseClient) fetchRelease(ctx context.Context, repo, tag string) (*gi
 	reqCtx, cancel := context.WithTimeout(ctx, apiRequestTimeout)
 	defer cancel()
 
-	apiURL := fmt.Sprintf("%s/repos/%s/releases/tags/%s", strings.TrimRight(c.baseURL, "/"), repo, tag)
+	endpoint := "latest"
+	if tag != "" {
+		endpoint = "tags/" + tag
+	}
+	apiURL := fmt.Sprintf("%s/repos/%s/releases/%s", strings.TrimRight(c.baseURL, "/"), repo, endpoint)
 	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, apiURL, nil)
 	if err != nil {
 		return nil, err

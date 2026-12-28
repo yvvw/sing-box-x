@@ -51,7 +51,7 @@ func TestParseAssetVersion(t *testing.T) {
 
 func TestFindAsset(t *testing.T) {
 	rel := &githubRelease{
-		TagName: "sing-box",
+		TagName: "v1.15.0",
 		Assets: []githubAsset{
 			{
 				Name:               "sing-box-1.15.0-alpha.11-SNAPSHOT-6afeff4-linux-amd64.tar.gz",
@@ -92,9 +92,9 @@ func TestFindAsset(t *testing.T) {
 func TestFetchRelease(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/repos/yvvw/my-packages/releases/tags/sing-box":
+		case "/repos/yvvw/sing-box-x/releases/tags/v1.15.0":
 			_ = json.NewEncoder(w).Encode(githubRelease{
-				TagName: "sing-box",
+				TagName: "v1.15.0",
 				Assets:  []githubAsset{{Name: "sing-box-1.14.1-linux-amd64.tar.gz"}},
 			})
 		default:
@@ -105,15 +105,15 @@ func TestFetchRelease(t *testing.T) {
 
 	client := &releaseClient{baseURL: srv.URL, httpClient: srv.Client()}
 
-	rel, err := client.fetchRelease(context.Background(), "yvvw/my-packages", "sing-box")
+	rel, err := client.fetchRelease(context.Background(), "yvvw/sing-box-x", "v1.15.0")
 	if err != nil {
 		t.Fatalf("fetchRelease failed: %v", err)
 	}
-	if rel.TagName != "sing-box" || len(rel.Assets) != 1 {
+	if rel.TagName != "v1.15.0" || len(rel.Assets) != 1 {
 		t.Fatalf("unexpected release: %+v", rel)
 	}
 
-	_, err = client.fetchRelease(context.Background(), "yvvw/other", "sing-box")
+	_, err = client.fetchRelease(context.Background(), "yvvw/other", "v1.15.0")
 	if err == nil || !strings.Contains(err.Error(), "404") {
 		t.Fatalf("expected 404 error, got %v", err)
 	}
@@ -124,9 +124,9 @@ func TestFetchRelease_AuthAndRateLimitHint(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotAuth = r.Header.Get("Authorization")
 		switch r.URL.Path {
-		case "/repos/yvvw/my-packages/releases/tags/sing-box":
-			_ = json.NewEncoder(w).Encode(githubRelease{TagName: "sing-box"})
-		case "/repos/yvvw/limited/releases/tags/sing-box":
+		case "/repos/yvvw/sing-box-x/releases/tags/v1.15.0":
+			_ = json.NewEncoder(w).Encode(githubRelease{TagName: "v1.15.0"})
+		case "/repos/yvvw/limited/releases/tags/v1.15.0":
 			w.Header().Set("X-RateLimit-Remaining", "0")
 			http.Error(w, `{"message":"API rate limit exceeded"}`, http.StatusForbidden)
 		default:
@@ -136,7 +136,7 @@ func TestFetchRelease_AuthAndRateLimitHint(t *testing.T) {
 	defer srv.Close()
 
 	unauthClient := &releaseClient{baseURL: srv.URL, httpClient: srv.Client()}
-	if _, err := unauthClient.fetchRelease(context.Background(), "yvvw/my-packages", "sing-box"); err != nil {
+	if _, err := unauthClient.fetchRelease(context.Background(), "yvvw/sing-box-x", "v1.15.0"); err != nil {
 		t.Fatalf("unauthenticated fetchRelease failed: %v", err)
 	}
 	if gotAuth != "" {
@@ -144,19 +144,19 @@ func TestFetchRelease_AuthAndRateLimitHint(t *testing.T) {
 	}
 
 	authClient := &releaseClient{baseURL: srv.URL, httpClient: srv.Client(), token: "ghp_secret"}
-	if _, err := authClient.fetchRelease(context.Background(), "yvvw/my-packages", "sing-box"); err != nil {
+	if _, err := authClient.fetchRelease(context.Background(), "yvvw/sing-box-x", "v1.15.0"); err != nil {
 		t.Fatalf("authenticated fetchRelease failed: %v", err)
 	}
 	if gotAuth != "Bearer ghp_secret" {
 		t.Fatalf("expected Bearer auth header, got %q", gotAuth)
 	}
 
-	_, err := unauthClient.fetchRelease(context.Background(), "yvvw/limited", "sing-box")
+	_, err := unauthClient.fetchRelease(context.Background(), "yvvw/limited", "v1.15.0")
 	if err == nil || !strings.Contains(err.Error(), "--github-token") || !strings.Contains(err.Error(), "GITHUB_TOKEN") {
 		t.Fatalf("expected rate-limit hint in error, got %v", err)
 	}
 
-	_, err = authClient.fetchRelease(context.Background(), "yvvw/limited", "sing-box")
+	_, err = authClient.fetchRelease(context.Background(), "yvvw/limited", "v1.15.0")
 	if err == nil {
 		t.Fatal("expected error for 403 response with token")
 	}

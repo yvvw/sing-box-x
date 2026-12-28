@@ -11,9 +11,8 @@ import (
 )
 
 const (
-	DefaultRepo = "yvvw/my-packages"
+	DefaultRepo = "yvvw/sing-box-x"
 
-	releaseTag         = "sing-box"
 	checksumsAssetName = "checksums.txt"
 )
 
@@ -22,8 +21,7 @@ type Options struct {
 	Token          string
 	CurrentVersion string
 	Force          bool
-	Alpha          bool
-	Beta           bool
+	Version        string
 	Out            io.Writer
 }
 
@@ -60,7 +58,15 @@ func run(ctx context.Context, opts Options, client *releaseClient, goos, goarch,
 		return fmt.Errorf("unsupported architecture: %s", goarch)
 	}
 
-	rel, err := client.fetchRelease(ctx, opts.Repo, releaseTag)
+	tag := ""
+	if opts.Version != "" {
+		version := strings.TrimPrefix(opts.Version, "v")
+		if _, err := parseVersion(opts.Version); err != nil || strings.ContainsAny(version, "+ /?#\\\t\n\r") {
+			return fmt.Errorf("invalid version %q", opts.Version)
+		}
+		tag = "v" + version
+	}
+	rel, err := client.fetchRelease(ctx, opts.Repo, tag)
 	if err != nil {
 		return err
 	}
@@ -70,6 +76,9 @@ func run(ctx context.Context, opts Options, client *releaseClient, goos, goarch,
 		return err
 	}
 
+	if tag != "" && (rel.TagName != tag || "v"+latestVersion != tag) {
+		return fmt.Errorf("release or archive does not match requested %s", tag)
+	}
 	shouldUpgrade, msg, err := evaluateUpgrade(opts.CurrentVersion, latestVersion, opts)
 	if err != nil {
 		return err

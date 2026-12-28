@@ -7,16 +7,6 @@ import (
 	"strings"
 )
 
-type releaseChannel int
-
-const (
-	channelStable releaseChannel = iota
-	channelRC
-	channelBeta
-	channelAlpha
-	channelOther
-)
-
 type prereleaseIdent struct {
 	raw   string
 	isNum bool
@@ -28,7 +18,6 @@ type parsedVersion struct {
 	minor      int
 	patch      int
 	prerelease []prereleaseIdent
-	channel    releaseChannel
 }
 
 func parseVersion(raw string) (parsedVersion, error) {
@@ -64,10 +53,9 @@ func parseVersion(raw string) (parsedVersion, error) {
 	}
 
 	v := parsedVersion{
-		major:   nums[0],
-		minor:   nums[1],
-		patch:   nums[2],
-		channel: channelStable,
+		major: nums[0],
+		minor: nums[1],
+		patch: nums[2],
 	}
 
 	if pre != "" {
@@ -87,17 +75,6 @@ func parseVersion(raw string) (parsedVersion, error) {
 				parsed.num = n
 			}
 			v.prerelease = append(v.prerelease, parsed)
-		}
-
-		switch strings.ToLower(v.prerelease[0].raw) {
-		case "alpha":
-			v.channel = channelAlpha
-		case "beta":
-			v.channel = channelBeta
-		case "rc":
-			v.channel = channelRC
-		default:
-			v.channel = channelOther
 		}
 	}
 
@@ -234,24 +211,9 @@ func evaluateUpgrade(localRaw, remoteRaw string, opts Options) (shouldUpgrade bo
 	switch c := remote.Compare(local); {
 	case c == 0:
 		return false, fmt.Sprintf("sing-box %s is already up to date", localRaw), nil
-	case c < 0:
+	case c < 0 && opts.Version == "":
 		return false, fmt.Sprintf("%s is older than current %s (use --force to downgrade)", remoteRaw, localRaw), nil
 	}
 
-	switch remote.channel {
-	case channelStable, channelRC:
-		return true, "", nil
-	case channelBeta:
-		if opts.Beta || opts.Alpha {
-			return true, "", nil
-		}
-		return false, fmt.Sprintf("Skipped %s (use --beta or --alpha)", remoteRaw), nil
-	case channelAlpha:
-		if opts.Alpha {
-			return true, "", nil
-		}
-		return false, fmt.Sprintf("Skipped %s (use --alpha)", remoteRaw), nil
-	default:
-		return false, fmt.Sprintf("Unsupported prerelease %s (use --force)", remoteRaw), nil
-	}
+	return true, "", nil
 }

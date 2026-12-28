@@ -7,29 +7,28 @@ import (
 
 func TestParseVersion(t *testing.T) {
 	valid := []struct {
-		raw     string
-		major   int
-		minor   int
-		patch   int
-		channel releaseChannel
-		preLen  int
+		raw    string
+		major  int
+		minor  int
+		patch  int
+		preLen int
 	}{
-		{raw: "1.14.1", major: 1, minor: 14, patch: 1, channel: channelStable},
-		{raw: "v1.14.1", major: 1, minor: 14, patch: 1, channel: channelStable},
-		{raw: "1.14.1-6afeff4", major: 1, minor: 14, patch: 1, channel: channelStable},
-		{raw: "1.14.1-SNAPSHOT-6afeff4", major: 1, minor: 14, patch: 1, channel: channelStable},
-		{raw: "1.14.1-snapshot-abcdef1234567890", major: 1, minor: 14, patch: 1, channel: channelStable},
-		{raw: "1.14.1+build.1", major: 1, minor: 14, patch: 1, channel: channelStable},
-		{raw: "1.15.0-alpha.11", major: 1, minor: 15, patch: 0, channel: channelAlpha, preLen: 2},
-		{raw: "1.15.0-alpha.11-SNAPSHOT-6afeff4", major: 1, minor: 15, patch: 0, channel: channelAlpha, preLen: 2},
-		{raw: "1.15.0-alpha.11-6afeff4", major: 1, minor: 15, patch: 0, channel: channelAlpha, preLen: 2},
-		{raw: "1.15.0-beta.2", major: 1, minor: 15, patch: 0, channel: channelBeta, preLen: 2},
-		{raw: "1.15.0-beta.2-SNAPSHOT-6afeff4", major: 1, minor: 15, patch: 0, channel: channelBeta, preLen: 2},
-		{raw: "1.15.0-rc.1", major: 1, minor: 15, patch: 0, channel: channelRC, preLen: 2},
-		{raw: "1.15.0-rc.1-6afeff4", major: 1, minor: 15, patch: 0, channel: channelRC, preLen: 2},
-		{raw: "1.15.0-preview.1", major: 1, minor: 15, patch: 0, channel: channelOther, preLen: 2},
-		{raw: "1.15.0-abcdefg", major: 1, minor: 15, patch: 0, channel: channelOther, preLen: 1},
-		{raw: "  v1.14.1-6afeff4+meta  ", major: 1, minor: 14, patch: 1, channel: channelStable},
+		{raw: "1.14.1", major: 1, minor: 14, patch: 1},
+		{raw: "v1.14.1", major: 1, minor: 14, patch: 1},
+		{raw: "1.14.1-6afeff4", major: 1, minor: 14, patch: 1},
+		{raw: "1.14.1-SNAPSHOT-6afeff4", major: 1, minor: 14, patch: 1},
+		{raw: "1.14.1-snapshot-abcdef1234567890", major: 1, minor: 14, patch: 1},
+		{raw: "1.14.1+build.1", major: 1, minor: 14, patch: 1},
+		{raw: "1.15.0-alpha.11", major: 1, minor: 15, patch: 0, preLen: 2},
+		{raw: "1.15.0-alpha.11-SNAPSHOT-6afeff4", major: 1, minor: 15, patch: 0, preLen: 2},
+		{raw: "1.15.0-alpha.11-6afeff4", major: 1, minor: 15, patch: 0, preLen: 2},
+		{raw: "1.15.0-beta.2", major: 1, minor: 15, patch: 0, preLen: 2},
+		{raw: "1.15.0-beta.2-SNAPSHOT-6afeff4", major: 1, minor: 15, patch: 0, preLen: 2},
+		{raw: "1.15.0-rc.1", major: 1, minor: 15, patch: 0, preLen: 2},
+		{raw: "1.15.0-rc.1-6afeff4", major: 1, minor: 15, patch: 0, preLen: 2},
+		{raw: "1.15.0-preview.1", major: 1, minor: 15, patch: 0, preLen: 2},
+		{raw: "1.15.0-abcdefg", major: 1, minor: 15, patch: 0, preLen: 1},
+		{raw: "  v1.14.1-6afeff4+meta  ", major: 1, minor: 14, patch: 1},
 	}
 
 	for _, tc := range valid {
@@ -40,9 +39,6 @@ func TestParseVersion(t *testing.T) {
 			}
 			if got.major != tc.major || got.minor != tc.minor || got.patch != tc.patch {
 				t.Fatalf("parseVersion(%q) core = %d.%d.%d, want %d.%d.%d", tc.raw, got.major, got.minor, got.patch, tc.major, tc.minor, tc.patch)
-			}
-			if got.channel != tc.channel {
-				t.Fatalf("parseVersion(%q) channel = %v, want %v", tc.raw, got.channel, tc.channel)
 			}
 			if len(got.prerelease) != tc.preLen {
 				t.Fatalf("parseVersion(%q) prerelease len = %d, want %d (%+v)", tc.raw, len(got.prerelease), tc.preLen, got.prerelease)
@@ -134,38 +130,11 @@ func TestEvaluateUpgrade(t *testing.T) {
 
 		// Downgrade
 		{name: "downgrade blocked", local: "1.15.0", remote: "1.14.1", wantUpgrade: false, wantMsgSub: "older than current"},
-		{name: "downgrade blocked with alpha flag", local: "1.15.0", remote: "1.15.0-alpha.1", opts: Options{Alpha: true}, wantUpgrade: false, wantMsgSub: "older than current"},
 		{name: "downgrade forced", local: "1.15.0", remote: "1.14.1", opts: Options{Force: true}, wantUpgrade: true},
 
-		// Alpha -> beta / rc / stable
-		{name: "alpha to beta needs flag", local: "1.15.0-alpha.1", remote: "1.15.0-beta.1", wantUpgrade: false, wantMsgSub: "--beta"},
-		{name: "alpha to beta with --beta", local: "1.15.0-alpha.1", remote: "1.15.0-beta.1", opts: Options{Beta: true}, wantUpgrade: true},
-		{name: "alpha to beta with --alpha", local: "1.15.0-alpha.1", remote: "1.15.0-beta.1", opts: Options{Alpha: true}, wantUpgrade: true},
-		{name: "alpha to rc no flag", local: "1.15.0-alpha.1", remote: "1.15.0-rc.1", wantUpgrade: true},
-		{name: "alpha to stable no flag", local: "1.15.0-alpha.1", remote: "1.15.0", wantUpgrade: true},
-
-		// Beta -> rc / stable / newer minor alpha
-		{name: "beta to rc no flag", local: "1.15.0-beta.1", remote: "1.15.0-rc.1", wantUpgrade: true},
-		{name: "beta to stable no flag", local: "1.15.0-beta.1", remote: "1.15.0", wantUpgrade: true},
-		{name: "beta to newer minor alpha blocked", local: "1.14.0-beta.1", remote: "1.15.0-alpha.1", wantUpgrade: false, wantMsgSub: "--alpha"},
-		{name: "beta to newer minor alpha with --beta blocked", local: "1.14.0-beta.1", remote: "1.15.0-alpha.1", opts: Options{Beta: true}, wantUpgrade: false, wantMsgSub: "--alpha"},
-		{name: "beta to newer minor alpha with --alpha allowed", local: "1.14.0-beta.1", remote: "1.15.0-alpha.1", opts: Options{Alpha: true}, wantUpgrade: true},
-
-		// Stable -> newer beta / alpha / rc / stable
-		{name: "stable to newer stable", local: "1.14.0", remote: "1.14.1", wantUpgrade: true},
-		{name: "stable to newer rc no flag", local: "1.14.0", remote: "1.15.0-rc.1", wantUpgrade: true},
-		{name: "stable to newer beta blocked", local: "1.14.0", remote: "1.15.0-beta.1", wantUpgrade: false, wantMsgSub: "--beta"},
-		{name: "stable to newer beta with --beta", local: "1.14.0", remote: "1.15.0-beta.1", opts: Options{Beta: true}, wantUpgrade: true},
-		{name: "stable to newer beta with --alpha", local: "1.14.0", remote: "1.15.0-beta.1", opts: Options{Alpha: true}, wantUpgrade: true},
-		{name: "stable to newer alpha blocked", local: "1.14.0", remote: "1.15.0-alpha.1", wantUpgrade: false, wantMsgSub: "--alpha"},
-		{name: "stable to newer alpha with --beta blocked", local: "1.14.0", remote: "1.15.0-alpha.1", opts: Options{Beta: true}, wantUpgrade: false, wantMsgSub: "--alpha"},
-		{name: "stable to newer alpha with --alpha", local: "1.14.0", remote: "1.15.0-alpha.1", opts: Options{Alpha: true}, wantUpgrade: true},
-		{name: "stable to newer alpha forced", local: "1.14.0", remote: "1.15.0-alpha.1", opts: Options{Force: true}, wantUpgrade: true},
-
-		// Other prerelease
-		{name: "other prerelease blocked", local: "1.14.0", remote: "1.15.0-preview.1", opts: Options{Alpha: true, Beta: true}, wantUpgrade: false, wantMsgSub: "--force"},
-		{name: "other prerelease forced", local: "1.14.0", remote: "1.15.0-preview.1", opts: Options{Force: true}, wantUpgrade: true},
-
+		{name: "explicit downgrade", local: "1.15.0", remote: "1.14.1", opts: Options{Version: "1.14.1"}, wantUpgrade: true},
+		{name: "alpha to beta", local: "1.15.0-alpha.1", remote: "1.15.0-beta.1", wantUpgrade: true},
+		{name: "stable to alpha", local: "1.14.1", remote: "1.15.0-alpha.1", wantUpgrade: true},
 		// Unparseable local / remote versions
 		{name: "empty local error", local: "", remote: "1.15.0", wantErr: true, wantMsgSub: "--force"},
 		{name: "zero local error", local: "0", remote: "1.15.0", wantErr: true, wantMsgSub: "--force"},

@@ -73,9 +73,9 @@ func TestRun_EndToEnd(t *testing.T) {
 	var srv *httptest.Server
 	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/repos/yvvw/my-packages/releases/tags/sing-box":
+		case "/repos/yvvw/sing-box-x/releases/latest":
 			_ = json.NewEncoder(w).Encode(githubRelease{
-				TagName: "sing-box",
+				TagName: "v1.15.0",
 				Assets: []githubAsset{
 					{Name: assetName, BrowserDownloadURL: srv.URL + "/download/" + assetName},
 					{Name: "checksums.txt", BrowserDownloadURL: srv.URL + "/download/checksums.txt"},
@@ -176,9 +176,9 @@ func TestRun_EndToEnd(t *testing.T) {
 					}
 					seenPaths = append(seenPaths, r.URL.Path)
 					switch r.URL.Path {
-					case "/repos/yvvw/my-packages/releases/tags/sing-box":
+					case "/repos/yvvw/sing-box-x/releases/latest":
 						_ = json.NewEncoder(w).Encode(githubRelease{
-							TagName: "sing-box",
+							TagName: "v1.15.0",
 							Assets: []githubAsset{
 								{Name: assetName, URL: authSrv.URL + "/api/assets/1", BrowserDownloadURL: authSrv.URL + "/browser/1"},
 								{Name: "checksums.txt", URL: authSrv.URL + "/api/assets/2", BrowserDownloadURL: authSrv.URL + "/browser/2"},
@@ -231,6 +231,11 @@ func TestRun_VersionAndChannelPolicy(t *testing.T) {
 
 	newPolicyServer := func(t *testing.T, version string) (*releaseClient, func()) {
 		t.Helper()
+		endpoint := "latest"
+		if strings.HasPrefix(version, "v") {
+			endpoint = "tags/" + version
+			version = version[1:]
+		}
 		assetName := fmt.Sprintf("sing-box-%s-linux-amd64.tar.gz", version)
 		archiveBytes := buildTestTarGz(t, map[string]string{
 			fmt.Sprintf("sing-box-%s-linux-amd64/sing-box", version): "binary-" + version,
@@ -241,9 +246,9 @@ func TestRun_VersionAndChannelPolicy(t *testing.T) {
 		var srv *httptest.Server
 		srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			switch r.URL.Path {
-			case "/repos/yvvw/my-packages/releases/tags/sing-box":
+			case "/repos/yvvw/sing-box-x/releases/" + endpoint:
 				_ = json.NewEncoder(w).Encode(githubRelease{
-					TagName: "sing-box",
+					TagName: "v" + version,
 					Assets: []githubAsset{
 						{Name: assetName, BrowserDownloadURL: srv.URL + "/download/" + assetName},
 						{Name: "checksums.txt", BrowserDownloadURL: srv.URL + "/download/checksums.txt"},
@@ -286,89 +291,20 @@ func TestRun_VersionAndChannelPolicy(t *testing.T) {
 		}
 	})
 
-	t.Run("remote alpha gated by --alpha", func(t *testing.T) {
-		const ver = "1.15.0-alpha.11-SNAPSHOT-6afeff4"
-		client, cleanup := newPolicyServer(t, ver)
-		defer cleanup()
-
-		target := writeOld(t)
-		var out bytes.Buffer
-		if err := run(context.Background(), Options{CurrentVersion: "1.14.1", Out: &out}, client, "linux", "amd64", target); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if !strings.Contains(out.String(), "--alpha") {
-			t.Fatalf("expected --alpha hint, got %q", out.String())
-		}
-		got, _ := os.ReadFile(target)
-		if string(got) != "old" {
-			t.Fatalf("binary should not be replaced without --alpha")
-		}
-
-		out.Reset()
-		if err := run(context.Background(), Options{CurrentVersion: "1.14.1", Alpha: true, Out: &out}, client, "linux", "amd64", target); err != nil {
-			t.Fatalf("unexpected error with --alpha: %v", err)
-		}
-		got, _ = os.ReadFile(target)
-		if string(got) != "binary-"+ver {
-			t.Fatalf("got %q, want %q", string(got), "binary-"+ver)
-		}
-	})
-
-	t.Run("remote beta gated by --beta or --alpha", func(t *testing.T) {
-		const ver = "1.15.0-beta.2-SNAPSHOT-6afeff4"
-		client, cleanup := newPolicyServer(t, ver)
-		defer cleanup()
-
-		target := writeOld(t)
-		var out bytes.Buffer
-		if err := run(context.Background(), Options{CurrentVersion: "1.14.1", Out: &out}, client, "linux", "amd64", target); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if !strings.Contains(out.String(), "--beta") {
-			t.Fatalf("expected --beta hint, got %q", out.String())
-		}
-		got, _ := os.ReadFile(target)
-		if string(got) != "old" {
-			t.Fatalf("binary should not be replaced without --beta/--alpha")
-		}
-
-		for _, tc := range []struct {
-			name string
-			opts Options
-		}{
-			{name: "with --beta", opts: Options{CurrentVersion: "1.14.1", Beta: true}},
-			{name: "with --alpha", opts: Options{CurrentVersion: "1.14.1", Alpha: true}},
-		} {
-			t.Run(tc.name, func(t *testing.T) {
-				subTarget := writeOld(t)
-				var subOut bytes.Buffer
-				tc.opts.Out = &subOut
-				if err := run(context.Background(), tc.opts, client, "linux", "amd64", subTarget); err != nil {
-					t.Fatalf("unexpected error: %v", err)
-				}
-				got, _ := os.ReadFile(subTarget)
-				if string(got) != "binary-"+ver {
-					t.Fatalf("got %q, want %q", string(got), "binary-"+ver)
-				}
-			})
-		}
-	})
-
-	t.Run("remote rc upgrades without extra flags", func(t *testing.T) {
-		const ver = "1.15.0-rc.1"
-		client, cleanup := newPolicyServer(t, ver)
-		defer cleanup()
-		target := writeOld(t)
-		var out bytes.Buffer
-		if err := run(context.Background(), Options{CurrentVersion: "1.14.1", Out: &out}, client, "linux", "amd64", target); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		got, _ := os.ReadFile(target)
-		if string(got) != "binary-"+ver {
-			t.Fatalf("got %q, want %q", string(got), "binary-"+ver)
-		}
-	})
-
+	for _, tc := range []struct{ version, arg string }{{"1.15.0-alpha.1", ""}, {"1.15.0-beta.2", ""}, {"1.15.0-rc.1", ""}, {"v1.13.1", "1.13.1"}, {"v1.13.1", "v1.13.1"}} {
+		t.Run("install "+tc.version+tc.arg, func(t *testing.T) {
+			client, cleanup := newPolicyServer(t, tc.version)
+			defer cleanup()
+			target := writeOld(t)
+			var out bytes.Buffer
+			if err := run(context.Background(), Options{CurrentVersion: "1.14.1", Version: tc.arg, Out: &out}, client, "linux", "amd64", target); err != nil {
+				t.Fatal(err)
+			}
+			if got, _ := os.ReadFile(target); string(got) != "binary-"+strings.TrimPrefix(tc.version, "v") {
+				t.Fatalf("unexpected binary %q", got)
+			}
+		})
+	}
 	t.Run("unparseable local version errors without -f and upgrades with -f", func(t *testing.T) {
 		const ver = "1.15.0"
 		client, cleanup := newPolicyServer(t, ver)

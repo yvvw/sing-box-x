@@ -15,8 +15,9 @@ import (
 var upgradeOptions upgrade.Options
 
 var commandToolsUpgrade = &cobra.Command{
-	Use:                   "upgrade [-f] [--alpha] [--beta] [-R <repo>] [--github-token <token>]",
-	Short:                 "Upgrade sing-box",
+	Use:                   "upgrade [flags] [version]",
+	Args:                  cobra.MaximumNArgs(1),
+	Short:                 "Install Latest or a specified version (allows downgrade)",
 	DisableFlagsInUseLine: true,
 	Run:                   runToolsUpgrade,
 }
@@ -24,8 +25,6 @@ var commandToolsUpgrade = &cobra.Command{
 func init() {
 	flags := commandToolsUpgrade.Flags()
 	flags.BoolVarP(&upgradeOptions.Force, "force", "f", false, "skip version checks")
-	flags.BoolVar(&upgradeOptions.Alpha, "alpha", false, "include alpha and beta releases")
-	flags.BoolVar(&upgradeOptions.Beta, "beta", false, "include beta releases")
 	flags.StringVarP(&upgradeOptions.Repo, "repo", "R", upgrade.DefaultRepo, "GitHub release repository")
 	flags.StringVar(&upgradeOptions.Token, "github-token", "", "GitHub token (env: GITHUB_TOKEN)")
 
@@ -34,6 +33,9 @@ func init() {
 
 func runToolsUpgrade(_ *cobra.Command, _ []string) {
 	opts := upgradeOptions
+	if len(args) == 1 {
+		opts.Version = args[0]
+	}
 	if opts.CurrentVersion == "" {
 		opts.CurrentVersion = C.Version
 	}
