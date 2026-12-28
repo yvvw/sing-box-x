@@ -1,4 +1,4 @@
-name: check and release
+name: Check and Release sing-box
 
 on:
   schedule:
