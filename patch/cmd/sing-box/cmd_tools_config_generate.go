@@ -1,4 +1,4 @@
-//go:build with_tools_generate
+//go:build with_tools_config_generate
 
 package main
 

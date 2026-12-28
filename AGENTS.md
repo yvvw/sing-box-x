@@ -5,7 +5,7 @@
 - `.github/workflows/check-and-release.yml` checks upstream hourly. Manual dispatch rebuilds the newest published `SagerNet/sing-box` tag with `patch/` applied.
 - Before copying `patch/.` into upstream and running `go mod tidy`, CI deletes `patch/experimental/*/go.{mod,sum}`:
   - Keep `patch/experimental/{configgen,upgrade}` compatible with upstream `github.com/sagernet/sing-box` module paths. The local modules support standalone development and testing.
-  - `patch/cmd/sing-box/*.go` reference upstream `main` symbols (`commandTools`, `C.Version`) and GoReleaser build tags (`with_tools_generate`, `with_tools_upgrade`), so they cannot compile standalone outside the upstream overlay.
+  - `patch/cmd/sing-box/*.go` reference upstream `main` symbols (`commandTools`, `C.Version`) and GoReleaser build tags (`with_tools_config_generate`, `with_tools_upgrade`), so they cannot compile standalone outside the upstream overlay.
 
 ## Release Contract
 

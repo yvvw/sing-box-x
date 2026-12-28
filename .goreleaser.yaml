@@ -18,7 +18,7 @@ builds:
       - with_tailscale # tailscale
       - with_musl
       - with_clash_api
-      - with_tools_generate
+      - with_tools_config_generate
       - with_tools_upgrade
     env:
       - CGO_ENABLED=0
