@@ -2,14 +2,15 @@
 
 ## Patch Overlay Build
 
-- `patch/` is copied onto an upstream `SagerNet/sing-box` checkout in `.github/workflows/build-sing-box.yml` (triggered manually via `workflow_dispatch`).
+- `.github/workflows/build-sing-box.yml` checks upstream hourly. Manual dispatch rebuilds the newest published `SagerNet/sing-box` tag with `patch/` applied.
 - Before copying `patch/.` into upstream and running `go mod tidy`, CI deletes `patch/experimental/*/go.{mod,sum}`:
   - Keep `patch/experimental/{configgen,upgrade}` compatible with upstream `github.com/sagernet/sing-box` module paths. The local modules support standalone development and testing.
   - `patch/cmd/sing-box/*.go` reference upstream `main` symbols (`commandTools`, `C.Version`) and GoReleaser build tags (`with_tools_generate`, `with_tools_upgrade`), so they cannot compile standalone outside the upstream overlay.
 
 ## Release Contract
 
-- `patch/experimental/upgrade` depends on the rolling release tag (`sing-box`), archive naming (`sing-box-<version>-<os>-<arch>.{tar.gz,zip}`), and `checksums.txt` defined in `.goreleaser.yaml` and `.github/workflows/build-sing-box.yml`. Keep these in sync.
+- `tools upgrade [version]` reads GitHub Latest or `v<version>`. Keep `.goreleaser.yaml` archives (`sing-box-<version>-<os>-<arch>.{tar.gz,zip}`) and `checksums.txt` compatible with `patch/experimental/upgrade`.
+- `.github/releases.cjs` uses the upstream release link in the workflow body to identify the ten builds to retain. Run `bun test ./.github/releases.test.cjs` when changing release policy.
 
 ## Verification
 

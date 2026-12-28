@@ -1,94 +1,103 @@
 name: Build sing-box
 
 on:
+  schedule:
+    - cron: '17 * * * *'
   workflow_dispatch:
-    inputs:
-      version:
-        type: string
-        default: "1.14.1"
-      ref:
-        type: string
-        default: "testing"
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: build-sing-box-${{ github.ref }}
-  cancel-in-progress: true
+  group: build-sing-box
+  cancel-in-progress: false
 
 jobs:
-  main:
-    name: Build and Release
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.check.outputs.result }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: check
+        uses: actions/github-script@v8
+        with:
+          result-encoding: string
+          script: return require('./.github/releases.cjs').select({github, context})
+
+  build:
+    needs: check
+    if: needs.check.outputs.tag != ''
     runs-on: ubuntu-latest
     timeout-minutes: 30
-
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.check.outputs.tag }}
     steps:
-      - name: Checkout upstream sing-box
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Checkout upstream release
         uses: actions/checkout@v7
         with:
-          repository: "SagerNet/sing-box"
-          ref: "${{ inputs.ref }}"
-
-      - name: Checkout patch files
-        uses: actions/checkout@v7
+          repository: SagerNet/sing-box
+          ref: refs/tags/${{ env.TAG }}
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-go@v7
         with:
-          path: build_repo
-          sparse-checkout: patch
-
-      - name: Setup Go
-        uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
-
-      - name: Apply patches and prepare build
-        env:
-          VERSION: ${{ inputs.version }}
+          go-version-file: upstream/go.mod
+          cache-dependency-path: upstream/go.sum
+      - name: Apply patches and verify packages
+        working-directory: upstream
         run: |
-          git tag "$VERSION" -f
-
-          cp build_repo/.goreleaser.yaml . \
-            && rm -rf build_repo/patch/experimental/*/go.{mod,sum} \
-            && cp -a build_repo/patch/. . \
-            && rm -rf build_repo
+          cp ../.goreleaser.yaml .
+          rm -f ../patch/experimental/*/go.{mod,sum}
+          cp -a ../patch/. .
           go mod tidy
-
-      - name: Verify patch packages
-        run: |
           go vet ./experimental/configgen/... ./experimental/upgrade/...
           go test -ldflags=-checklinkname=0 ./experimental/configgen/... ./experimental/upgrade/...
-
-      - name: Build with GoReleaser
-        uses: goreleaser/goreleaser-action@v7
+      - uses: goreleaser/goreleaser-action@v7
         with:
-          version: "~> v2"
+          version: '~> v2'
+          workdir: upstream
           args: release --snapshot --clean
-
-      - name: Delete existing release and tag
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: sing-box
+      - name: Verify release files
+        working-directory: upstream/dist
         run: |
-          release_ids=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
-            --jq ".[] | select(.tag_name == \"${RELEASE_TAG}\" or .name == \"${RELEASE_TAG}\") | .id")
-
-          for id in $release_ids; do
-            echo "Deleting release ${id} (and its assets)..."
-            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/releases/${id}"
+          for file in linux-amd64.tar.gz linux-arm64.tar.gz windows-amd64.zip; do
+            test -s "sing-box-${TAG#v}-$file"
           done
-
-          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${RELEASE_TAG}" >/dev/null 2>&1; then
-            echo "Deleting tag ${RELEASE_TAG}..."
-            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/tags/${RELEASE_TAG}"
-          fi
-
-      - name: Publish GitHub Release
+          sha256sum -c checksums.txt
+      - name: Publish versioned release
         uses: softprops/action-gh-release@v3
         with:
-          name: sing-box
-          tag_name: sing-box
+          name: ${{ env.TAG }}
+          tag_name: ${{ env.TAG }}
+          target_commitish: ${{ github.sha }}
+          body: 'Upstream release https://github.com/SagerNet/sing-box/releases/tag/${{ env.TAG }}'
+          prerelease: false
+          make_latest: 'true'
+          overwrite_files: true
           fail_on_unmatched_files: true
           files: |
-            dist/*.tar.gz
-            dist/*.zip
-            dist/checksums.txt
+            upstream/dist/*.tar.gz
+            upstream/dist/*.zip
+            upstream/dist/checksums.txt
+
+  cleanup:
+    needs: [check, build]
+    if: always() && needs.check.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/github-script@v8
+        with:
+          script: await require('./.github/releases.cjs').cleanup({github, context})
