@@ -13,7 +13,12 @@
         command -v "$tool" >/dev/null || fail "Missing command: $tool"
     done
     releases=https://github.com/yvvw/sing-box-x/releases
-    bin=$HOME/.local/bin
+    [ "$#" -le 1 ] || fail 'Usage: install.sh [directory]'
+    bin=${1:-$HOME/.local/bin}
+    case "$bin" in
+        /*) ;;
+        *) bin=$PWD/$bin ;;
+    esac
     tmp=$(mktemp -d)
     stage=''
     trap 'rm -rf "$tmp"; if [ -n "$stage" ]; then rm -f "$stage"; fi' EXIT
@@ -43,6 +48,6 @@
     printf 'Installed sing-box %s at %s/sing-box\n' "$version" "$bin"
     case ":$PATH:" in
         *":$bin:"*) ;;
-        *) echo 'Add this line to your shell profile: export PATH="$HOME/.local/bin:$PATH"' ;;
+        *) printf 'Add %s to your PATH.\n' "$bin" ;;
     esac
 )

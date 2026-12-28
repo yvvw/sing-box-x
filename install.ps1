@@ -1,3 +1,5 @@
+param([string]$InstallDir)
+
 & {
     $ErrorActionPreference = 'Stop'
     $ProgressPreference = 'SilentlyContinue'
@@ -8,7 +10,11 @@
     }
 
     $releases = 'https://github.com/yvvw/sing-box-x/releases'
-    $bin = Join-Path $env:LOCALAPPDATA 'Programs\sing-box'
+    $bin = if ($InstallDir) {
+        $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($InstallDir)
+    } else {
+        Join-Path $env:LOCALAPPDATA 'Programs\sing-box'
+    }
     $target = Join-Path $bin 'sing-box.exe'
     $tmp = Join-Path $bin ('.install-' + [guid]::NewGuid())
     $null = New-Item -ItemType Directory -Path $tmp -Force
