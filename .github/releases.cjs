@@ -32,7 +32,6 @@ exports.select = async ({ github, context }) => {
   const release = published(data).find(r => supported(r.tag_name))
   if (!release) throw new Error('No published upstream version')
   const tag = release.tag_name
-  if (manual) return tag
   try {
     const { data: local } = await repos.getReleaseByTag({ ...context.repo, tag })
     if (!local.draft) return ''

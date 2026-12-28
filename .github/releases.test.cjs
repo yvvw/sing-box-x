@@ -9,7 +9,7 @@ function release(id, tag = `v1.0.${id}`) {
   }
 }
 
-test('schedule selects only the newest publication and manual runs rebuild it', async () => {
+test('scheduled and blank manual runs skip an already published tag', async () => {
   const data = [release(4, 'v1.14.9'), { ...release(3, 'v1.16.0'), draft: true },
     { ...release(2, 'v1.15.0-beta.2'), prerelease: true }]
   const repos = {
@@ -21,7 +21,11 @@ test('schedule selects only the newest publication and manual runs rebuild it', 
   repos.getReleaseByTag = async () => ({ data: data[2] })
   assert.equal(await select(args), '')
   args.context.eventName = 'workflow_dispatch'
-  args.context.payload = { inputs: { version: '  ' } }
+  for (const version of [undefined, '', '  ']) {
+    args.context.payload = { inputs: { version } }
+    assert.equal(await select(args), '')
+  }
+  repos.getReleaseByTag = async () => { throw Object.assign(new Error(), { status: 404 }) }
   assert.equal(await select(args), 'v1.15.0-beta.2')
 })
 

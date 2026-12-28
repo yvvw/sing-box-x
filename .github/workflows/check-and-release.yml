@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Upstream version to publish as Latest. Leave blank for the newest upstream release.'
+        description: 'Leave blank to build the newest upstream release only if unpublished here. Enter a version to force a build and publish it as Latest.'
         required: false
         type: string
 
