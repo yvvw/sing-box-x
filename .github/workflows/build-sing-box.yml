@@ -1,0 +1,94 @@
+name: Build sing-box
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        type: string
+        default: "1.14.1"
+      ref:
+        type: string
+        default: "testing"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-sing-box-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  main:
+    name: Build and Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout upstream sing-box
+        uses: actions/checkout@v7
+        with:
+          repository: "SagerNet/sing-box"
+          ref: "${{ inputs.ref }}"
+
+      - name: Checkout patch files
+        uses: actions/checkout@v7
+        with:
+          path: build_repo
+          sparse-checkout: patch
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Apply patches and prepare build
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          git tag "$VERSION" -f
+
+          cp build_repo/.goreleaser.yaml . \
+            && rm -rf build_repo/patch/experimental/*/go.{mod,sum} \
+            && cp -a build_repo/patch/. . \
+            && rm -rf build_repo
+          go mod tidy
+
+      - name: Verify patch packages
+        run: |
+          go vet ./experimental/configgen/... ./experimental/upgrade/...
+          go test -ldflags=-checklinkname=0 ./experimental/configgen/... ./experimental/upgrade/...
+
+      - name: Build with GoReleaser
+        uses: goreleaser/goreleaser-action@v7
+        with:
+          version: "~> v2"
+          args: release --snapshot --clean
+
+      - name: Delete existing release and tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: sing-box
+        run: |
+          release_ids=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
+            --jq ".[] | select(.tag_name == \"${RELEASE_TAG}\" or .name == \"${RELEASE_TAG}\") | .id")
+
+          for id in $release_ids; do
+            echo "Deleting release ${id} (and its assets)..."
+            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/releases/${id}"
+          done
+
+          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${RELEASE_TAG}" >/dev/null 2>&1; then
+            echo "Deleting tag ${RELEASE_TAG}..."
+            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/tags/${RELEASE_TAG}"
+          fi
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          name: sing-box
+          tag_name: sing-box
+          fail_on_unmatched_files: true
+          files: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/checksums.txt
